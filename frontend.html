@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Email Generator & Sender</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            background-color: #f4f4f9;
+            padding: 20px;
+        }
+
+        #container,
+        #review-container {
+            display: flex;
+            flex-direction: column;
+            max-width: 500px;
+            gap: 12px;
+            margin: 20px auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        input,
+        textarea {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 10px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        .send-btn {
+            background-color: #28a745;
+        }
+
+        .send-btn:hover {
+            background-color: #218838;
+        }
+
+        #status {
+            text-align: center;
+            font-weight: bold;
+            margin-top: 10px;
+            color: #333;
+        }
+
+        /* Hide the review container initially */
+        #review-container {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="container">
+        <h3>1. Generate Email</h3>
+        <input id="sname" placeholder="Sender Name">
+        <input id="rname" placeholder="Receiver Name">
+        <input id="remail" placeholder="Receiver Email">
+        <textarea id="content" placeholder="What is the purpose of this email?" rows="4"></textarea>
+        <button onclick="generateEmail()">Generate Draft</button>
+    </div>
+
+    <div id="status"></div>
+
+    <div id="review-container">
+        <h3>2. Review & Send</h3>
+        <label>Subject:</label>
+        <input id="final-subject">
+        <label>Body:</label>
+        <textarea id="final-body" rows="8"></textarea>
+
+        <button class="send-btn" onclick="sendEmail()">Approve & Send via Gmail</button>
+    </div>
+
+    <script>
+        const statusDiv = document.getElementById("status");
+        const reviewContainer = document.getElementById("review-container");
+
+        // --- 1. GENERATE DRAFT ---
+        async function generateEmail() {
+            statusDiv.innerText = "Generating email draft with Gemini...";
+            reviewContainer.style.display = "none";
+
+            const data = {
+                sender_name: document.getElementById("sname").value,
+                receiver_name: document.getElementById("rname").value,
+                receiver_email: document.getElementById("remail").value,
+                content: document.getElementById("content").value
+            };
+
+            try {
+                const res = await fetch("/generate-email", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await res.json();
+
+                if (result.subject && result.body) {
+                    // Populate the review boxes
+                    document.getElementById("final-subject").value = result.subject;
+                    document.getElementById("final-body").value = result.body;
+
+                    statusDiv.innerText = "Draft generated! Please review below.";
+                    reviewContainer.style.display = "flex"; // Show the review area
+                } else {
+                    statusDiv.innerText = "Error: " + (result.error || "Something went wrong.");
+                }
+            } catch (err) {
+                statusDiv.innerText = "Server error. Is the Flask backend running?";
+                console.error(err);
+            }
+        }
+
+        // --- 2. SEND VIA LANGCHAIN GMAIL TOOLKIT ---
+        async function sendEmail() {
+            statusDiv.innerText = "Sending email via LangChain...";
+
+            const data = {
+                receiver_email: document.getElementById("remail").value, // Needs the receiver's email
+                subject: document.getElementById("final-subject").value,
+                body: document.getElementById("final-body").value
+            };
+
+            try {
+                const res = await fetch("/send-email", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await res.json();
+
+                if (result.success) {
+                    statusDiv.innerText = "Email sent succesfully!";
+                    reviewContainer.style.display = "none"; // Hide after sending
+                } else {
+                    statusDiv.innerText = "Failed to send: " + (result.error || "Check backend console.");
+                }
+            } catch (err) {
+                statusDiv.innerText = "Server error during sending.";
+                console.error(err);
+            }
+        }
+    </script>
+</body>
+
+</html>
